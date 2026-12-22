@@ -75,6 +75,10 @@ def validate(path: Path):
     if not isinstance(doc, dict):
         return ["the top level must be an object"], warnings
 
+    stem = path.name[:-5] if path.name.lower().endswith(".json") else path.stem
+    if "." not in stem:
+        warnings.append(f'file name "{path.name}" may clash with another game: use a reversed domain, e.g. "com.yourstudio.{stem}.json"')
+
     fmt = doc.get("format")
     if fmt is None:
         warnings.append('no "format": readers assume "nonsteam-achievements/1"')

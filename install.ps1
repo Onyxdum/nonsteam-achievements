@@ -31,7 +31,7 @@ Write-Host "Installed to $dst"
 if ($Examples) {
   $dir = if ($env:NONSTEAM_ACHIEVEMENTS_DIR) { $env:NONSTEAM_ACHIEVEMENTS_DIR } else { Join-Path $env:APPDATA "NonSteamAchievements" }
   New-Item -ItemType Directory -Force -Path (Join-Path $dir "icons") | Out-Null
-  Copy-Item (Join-Path $src "examples\example-game.json") $dir -Force
+  Copy-Item (Join-Path $src "examples\com.example.example-game.json") $dir -Force
   Copy-Item (Join-Path $src "examples\icons\*") (Join-Path $dir "icons") -Force
   Write-Host "Example copied to $dir"
 }

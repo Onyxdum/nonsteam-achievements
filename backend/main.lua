@@ -135,6 +135,48 @@ local function appid_for(e, shortcuts)
   return best, best_score
 end
 
+local BY = { "name", "exe", "shortcut_appid" }
+
+--- Which file each shortcut shows. A file goes to every shortcut it matches best (two shortcuts with the same
+--- name both get it); when several files match one shortcut, the strongest match wins (shortcut_appid > exe >
+--- name), then the first file by name. Returns { { appid, name, win = {score, entry}, discarded = {...} } }.
+local function assign(entries, shortcuts)
+  local cands, order = {}, {}
+  for _, e in ipairs(entries) do
+    if e.doc then
+      local best, scores = 0, {}
+      for _, sc in ipairs(shortcuts) do
+        local sc_score = store.match_score(e.doc, sc)
+        scores[#scores + 1] = { sc = sc, s = sc_score }
+        if sc_score > best then best = sc_score end
+      end
+      if best > 0 then
+        for _, it in ipairs(scores) do
+          if it.s == best then
+            local id = it.sc.appid
+            if not cands[id] then cands[id] = {}; order[#order + 1] = id end
+            table.insert(cands[id], { score = best, entry = e, sc = it.sc })
+          end
+        end
+      end
+    end
+  end
+  local out = {}
+  for _, id in ipairs(order) do
+    local list = cands[id]
+    local win = list[1] -- entries come sorted by file name: the first one wins a tie
+    for i = 2, #list do
+      if list[i].score > win.score then win = list[i] end
+    end
+    local discarded = {}
+    for _, c in ipairs(list) do
+      if c ~= win then discarded[#discarded + 1] = c end
+    end
+    out[#out + 1] = { appid = id, name = win.sc.name, win = win, discarded = discarded }
+  end
+  return out
+end
+
 --- Checks every file for achievements that became unlocked. The first time a file is seen
 --- (in this Steam session) its old unlocks are only remembered, unless they are very recent.
 local function poll()
@@ -163,8 +205,11 @@ local function poll()
               a.key = e.key
               a.icon = store.icon_uri(a.icon) or json.null -- one icon: small enough to send inline
               a.icon_locked = json.null
-              shortcuts = shortcuts or vdf.shortcuts(steam_path())
-              a.appid = appid_for(e, shortcuts) or json.null
+              shortcuts = shortcuts or assign(entries, vdf.shortcuts(steam_path()))
+              a.appid = json.null
+              for _, g in ipairs(shortcuts) do
+                if g.win.entry == e then a.appid = g.appid; break end
+              end
               events[#events + 1] = a
             end
           end
@@ -210,25 +255,11 @@ function GetAll(payload)
   return rpc(function()
     local entries = store.scan()
     local shortcuts = vdf.shortcuts(steam_path())
-    -- One file per shortcut: when several files match the same game, the strongest match wins
-    -- (shortcut_appid > exe > name), then the first file by name.
-    local best = {} -- appid -> { score, entry }
-    local order = {}
-    for _, e in ipairs(entries) do
-      if e.doc then
-        local appid, score = appid_for(e, shortcuts)
-        if appid then
-          local b = best[appid]
-          if not b then order[#order + 1] = appid end
-          if not b or score > b.score then best[appid] = { score = score, entry = e } end
-        end
-      end
-    end
     local games = {}
-    for _, appid in ipairs(order) do
-      local e = best[appid].entry
+    for _, g in ipairs(assign(entries, shortcuts)) do
+      local e = g.win.entry
       local x = store.export(e)
-      x.appid = appid
+      x.appid = g.appid
       x.stats = stats_for(e.doc) or json.null
       games[#games + 1] = x
     end
@@ -256,9 +287,19 @@ function GetStatus(payload)
   return rpc(function()
     local entries = store.scan()
     local shortcuts = vdf.shortcuts(steam_path())
+    local used, dropped = {}, {} -- entry -> { {appid, name, by[, winner]} }
+    for _, g in ipairs(assign(entries, shortcuts)) do
+      used[g.win.entry] = used[g.win.entry] or {}
+      table.insert(used[g.win.entry], { appid = g.appid, name = g.name, by = BY[g.win.score] })
+      for _, c in ipairs(g.discarded) do
+        dropped[c.entry] = dropped[c.entry] or {}
+        table.insert(dropped[c.entry], { appid = g.appid, name = g.name, by = BY[c.score], winner = g.win.entry.key })
+      end
+    end
     local list = {}
     for _, e in ipairs(entries) do
-      local item = { file = e.path, key = e.key, error = e.err or json.null, matches = {} }
+      local item = { file = e.path, key = e.key, error = e.err or json.null, matches = {},
+        used_for = used[e] or {}, discarded_for = dropped[e] or {} }
       if e.doc then
         local x = store.export(e)
         item.game = x.game.name
@@ -267,8 +308,7 @@ function GetStatus(payload)
         for _, sc in ipairs(shortcuts) do
           local s = store.match_score(e.doc, sc)
           if s > 0 then
-            item.matches[#item.matches + 1] = { appid = sc.appid, name = sc.name,
-              by = ({ "name", "exe", "shortcut_appid" })[s] }
+            item.matches[#item.matches + 1] = { appid = sc.appid, name = sc.name, by = BY[s] }
           end
         end
       end

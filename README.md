@@ -44,7 +44,7 @@ No hace falta compilar nada. Para desinstalarlo, desactívalo en Millennium y bo
 | Linux / macOS | `$XDG_DATA_HOME/NonSteamAchievements/` (por defecto `~/.local/share/NonSteamAchievements/`) |
 | Cualquiera | la variable de entorno `NONSTEAM_ACHIEVEMENTS_DIR`, si existe |
 
-Cada `*.json` de esa carpeta es un juego. El plugin la vuelve a leer cada 2 segundos.
+Cada `*.json` de esa carpeta es un juego. El plugin la vuelve a leer cada 2 segundos. Nombra tu archivo como un dominio invertido, por ejemplo `com.tuestudio.tujuego.json`, para que otro juego no use el mismo nombre y lo pise.
 
 ---
 
@@ -74,13 +74,13 @@ Nothing to build. To uninstall, disable it in Millennium and delete the plugin f
 | Linux / macOS | `$XDG_DATA_HOME/NonSteamAchievements/` (default `~/.local/share/NonSteamAchievements/`) |
 | Any | the `NONSTEAM_ACHIEVEMENTS_DIR` environment variable, if set |
 
-Every `*.json` in that folder is one game. The plugin re-reads it every 2 seconds.
+Every `*.json` in that folder is one game. The plugin re-reads it every 2 seconds. Name your file like a reversed domain, e.g. `com.yourstudio.yourgame.json`, so another game never picks the same name and overwrites it.
 
 ---
 
 ## Formato / Format
 
-`nonsteam-achievements/1` — un archivo por juego / one file per game ([esquema / schema](schema/nonsteam-achievements-1.json), [ejemplo / example](examples/example-game.json)).
+`nonsteam-achievements/1` — un archivo por juego / one file per game ([esquema / schema](schema/nonsteam-achievements-1.json), [ejemplo / example](examples/com.example.example-game.json)).
 
 ```json
 {
@@ -130,6 +130,9 @@ Every `*.json` in that folder is one game. The plugin re-reads it every 2 second
 
 El plugin solo **lee** esa dirección (cada 30 min) y espera `{"players": 123, "percentages": {"first_steps": 41.5}}`; Steam lo muestra en su línea "El x % de los jugadores tienen este logro" y marca los raros. Sin `stats`, esa línea no sale. Quién cuenta los desbloqueos es cosa del juego y de su servidor (PvZ2Native los envía con la cuenta de Discord vinculada, una lista por cuenta, y publica solo totales).  
 The plugin only **reads** that URL (every 30 min) and expects `{"players": 123, "percentages": {"first_steps": 41.5}}`; Steam shows it as its "x% of players have this achievement" line and marks rare ones. Without `stats` the line is left out. Counting unlocks is up to the game and its server (PvZ2Native sends them with the linked Discord account, one list per account, and publishes totals only).
+
+**Si varios coinciden / When several match:** un archivo se muestra en todos los accesos directos con los que coincide mejor (dos accesos directos con el mismo nombre lo muestran los dos; para separarlos usa `exe` o `shortcut_appid`). Si varios archivos coinciden con el mismo juego gana la coincidencia más fuerte y, a igualdad, el primero por nombre; los ajustes del plugin avisan de los descartados.  
+A file is shown on every shortcut it matches best (two shortcuts with the same name both show it; use `exe` or `shortcut_appid` to tell them apart). When several files match one game the strongest match wins, then the first by file name; the plugin's settings flag the ones left out.
 
 **Avisos / Notifications:** salen cuando un logro pasa a `unlocked: true` con Steam abierto, o cuando aparece ya desbloqueado con `unlocked_at` de hace menos de 15 minutos. Los ya mostrados se recuerdan en `state.json`, dentro de la carpeta del plugin.  
 They appear when an achievement turns `unlocked: true` while Steam is open, or when it first appears already unlocked with an `unlocked_at` less than 15 minutes old. Shown ones are remembered in `state.json` in the plugin folder.

@@ -48,7 +48,8 @@ const NSA = (function () {
       showAll: (n) => `Mostrar los ${n} logros`, showLess: "Mostrar menos",
       folder: "Carpeta de logros", open: "Abrir carpeta", test: "Probar aviso", files: "Archivos",
       none: "No hay archivos todavía. Copia uno de ejemplo o haz que tu juego escriba uno aquí.",
-      matches: "Juego en Steam", nomatch: "Sin juego añadido que coincida", error: "Error",
+      matches: "Se muestra en", nomatch: "Sin juego añadido que coincida", error: "Error",
+      discarded: (game, winner) => `No se usa en ${game}: gana ${winner}.json (cámbiale el nombre o usa "exe" / "shortcut_appid")`,
       reload: "Volver a leer", testName: "Aviso de prueba", testDesc: "Así se verá un logro nuevo.",
     },
     en: {
@@ -59,7 +60,8 @@ const NSA = (function () {
       showAll: (n) => `Show all ${n} achievements`, showLess: "Show less",
       folder: "Achievement folder", open: "Open folder", test: "Test toast", files: "Files",
       none: "No files yet. Copy an example or have your game write one here.",
-      matches: "Steam game", nomatch: "No added game matches", error: "Error",
+      matches: "Shown on", nomatch: "No added game matches", error: "Error",
+      discarded: (game, winner) => `Not used on ${game}: ${winner}.json wins (rename it or use "exe" / "shortcut_appid")`,
       reload: "Reload", testName: "Test toast", testDesc: "This is how a new achievement looks.",
     },
   };
@@ -714,12 +716,15 @@ const NSA = (function () {
       h("h3", null, `${t.files} (${files.length})`),
       files.length === 0 ? h("div", null, t.none) : null,
       ...files.map((f) => {
-        const m = Array.isArray(f.matches) ? f.matches : Object.values(f.matches || {});
+        const arr = (v) => (Array.isArray(v) ? v : Object.values(v || {}));
+        const used = arr(f.used_for), dropped = arr(f.discarded_for);
         return h("div", { className: "nsa-file", key: f.file },
           h("div", null, h("b", null, f.game || f.key), f.total != null ? `  ·  ${f.unlocked} / ${f.total}` : ""),
           h("div", { style: { fontSize: "11px", opacity: 0.7 } }, f.file),
           f.error ? h("div", { className: "nsa-err" }, `${t.error}: ${f.error}`)
-            : h("div", null, m.length ? `${t.matches}: ` + m.map((x) => `${x.name} (${x.by})`).join(", ") : t.nomatch));
+            : h("div", null, used.length ? `${t.matches}: ` + used.map((x) => `${x.name} (${x.by})`).join(", ")
+              : (dropped.length ? "" : t.nomatch)),
+          ...dropped.map((x) => h("div", { className: "nsa-err", key: "d" + x.appid }, t.discarded(x.name, x.winner))));
       }));
   }
 
