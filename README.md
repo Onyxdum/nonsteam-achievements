@@ -116,10 +116,20 @@ Every `*.json` in that folder is one game. The plugin re-reads it every 2 second
 | `id` | texto / string | **Obligatorio.** Estable: nunca lo cambies ni lo reutilices. / **Required.** Stable: never rename or reuse it. |
 | `name`, `description` | texto u objeto de idiomas / string or language object | `{"es": …, "en": …}` o nombres de Steam (`"spanish"`, `"latam"`…). / or Steam language names. |
 | `icon`, `icon_locked` | texto / string | Ruta relativa al JSON, absoluta, `data:image/…` o `https://…`; PNG, JPG, GIF, WebP, SVG, ICO, BMP; máx. 1 MB. / Path relative to the JSON, absolute, data or https URL; max 1 MB. |
+| `icon_locked` (detalle / detail) | | Si falta, el plugin usa una copia en gris y más oscura de `icon`. / If missing, the plugin uses a grey, darker copy of `icon`. |
 | `hidden` | booleano / boolean | Oculto hasta desbloquearlo. / Hidden until unlocked. |
 | `unlocked` | booleano / boolean | `true` si está desbloqueado. / `true` when unlocked. |
 | `unlocked_at` | número o texto / number or string | Segundos Unix (o ms) o fecha ISO 8601 (sin zona = UTC). / Unix seconds (or ms) or ISO 8601 date (no zone = UTC). |
 | `progress` | `{current, max}` | Progreso de un logro bloqueado. / Progress of a locked achievement. |
+
+**`stats`** (opcional, desde / optional, since 1.1) — porcentajes globales / global percentages:
+
+```json
+"stats": { "url": "https://my-server.example/achievements/my-game.json" }
+```
+
+El plugin solo **lee** esa dirección (cada 30 min) y espera `{"players": 123, "percentages": {"first_steps": 41.5}}`; Steam lo muestra en su línea "El x % de los jugadores tienen este logro" y marca los raros. Sin `stats`, esa línea no sale. Quién cuenta los desbloqueos es cosa del juego y de su servidor (PvZ2Native los envía con la cuenta de Discord vinculada, una lista por cuenta, y publica solo totales).  
+The plugin only **reads** that URL (every 30 min) and expects `{"players": 123, "percentages": {"first_steps": 41.5}}`; Steam shows it as its "x% of players have this achievement" line and marks rare ones. Without `stats` the line is left out. Counting unlocks is up to the game and its server (PvZ2Native sends them with the linked Discord account, one list per account, and publishes totals only).
 
 **Avisos / Notifications:** salen cuando un logro pasa a `unlocked: true` con Steam abierto, o cuando aparece ya desbloqueado con `unlocked_at` de hace menos de 15 minutos. Los ya mostrados se recuerdan en `state.json`, dentro de la carpeta del plugin.  
 They appear when an achievement turns `unlocked: true` while Steam is open, or when it first appears already unlocked with an `unlocked_at` less than 15 minutes old. Shown ones are remembered in `state.json` in the plugin folder.
@@ -146,6 +156,7 @@ Ejemplo real / Real example: [PvZ2Native WDRPC](https://github.com/Onyxdum/PvZ2N
 | Versión / Version | Regla / Rule |
 | --- | --- |
 | `nonsteam-achievements/1` (o sin campo / or no field) | Solo gana campos opcionales; los campos desconocidos se ignoran. / Only gains optional fields; unknown fields are ignored. |
+| `nonsteam-achievements/1.1` | Añade `stats` (porcentajes globales). / Adds `stats` (global percentages). |
 | `nonsteam-achievements/1.x` | Se puede escribir para indicar que usas campos añadidos más tarde. / May be written to say later fields are used. |
 | `nonsteam-achievements/2` | Cambio incompatible: este plugin lo rechaza con un error visible en sus ajustes. / Breaking change: this plugin refuses it with a visible error in its settings. |
 

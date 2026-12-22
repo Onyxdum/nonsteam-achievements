@@ -10,6 +10,7 @@ local fs         = require("fs")
 local utils      = require("utils")
 local store      = require("store")
 local vdf        = require("vdf")
+local http       = require("http")
 
 local STATE_PATH = fs.parent_path(utils.get_backend_path()) .. "/state.json"
 local NEW_WINDOW = 15 * 60 -- an unlock this recent (seconds) still gets a toast when first seen
@@ -17,6 +18,55 @@ local NEW_WINDOW = 15 * 60 -- an unlock this recent (seconds) still gets a toast
 local state = { notified = {} } -- "<file key>|<id>" -> true
 local seen_this_run = {}        -- file key -> true once scanned in this Steam session
 local revision = 0
+
+-- Global percentages ("stats": {"url": ...} in a game's file): the developer's server publishes
+-- {"players": n, "percentages": {"<achievement id>": %}}. Read only (a GET, nothing sent), at most every
+-- STATS_TTL seconds per URL; a failed read keeps the last good answer.
+local STATS_TTL = 30 * 60
+local stats_cache = {} -- url -> { at, data|nil }
+
+local function stats_url(doc)
+  local st = type(doc.stats) == "table" and doc.stats or nil
+  local url = st and st.url
+  if type(url) ~= "string" or not url:match("^https?://[%w%.%-:]+/") or #url > 300 then return nil end
+  return url
+end
+
+--- Refreshes one URL when due. Returns true when its numbers changed.
+local function stats_refresh(url, force)
+  local c = stats_cache[url]
+  local now = os.time()
+  if c and not force and now - c.at < STATS_TTL then return false end
+  stats_cache[url] = { at = now, data = c and c.data or nil }
+  local ok, res = pcall(http.get, url, { timeout = 8, user_agent = "nonsteam-achievements/1",
+    headers = { Accept = "application/json" } })
+  if not ok or not res or res.status ~= 200 or type(res.body) ~= "string" or #res.body > 1024 * 1024 then
+    logger:warn("stats: could not read " .. url .. " (" .. tostring(res and res.status or res) .. ")")
+    return false
+  end
+  local ok2, doc = pcall(json.decode, res.body)
+  if not ok2 or type(doc) ~= "table" or type(doc.percentages) ~= "table" then
+    logger:warn("stats: bad answer from " .. url)
+    return false
+  end
+  local pct = {}
+  for id, v in pairs(doc.percentages) do
+    local n = tonumber(v)
+    if type(id) == "string" and n and n >= 0 and n <= 100 then pct[id] = n end
+  end
+  local data = { players = tonumber(doc.players) or json.null, percentages = pct }
+  local changed = json.encode(data) ~= json.encode(c and c.data or {})
+  stats_cache[url].data = data
+  return changed
+end
+
+--- The cached stats of a file (fetched the first time), or nil.
+local function stats_for(doc)
+  local url = stats_url(doc)
+  if not url then return nil end
+  if not stats_cache[url] then stats_refresh(url) end
+  return stats_cache[url] and stats_cache[url].data or nil
+end
 
 local function load_state()
   local f = io.open(STATE_PATH, "r")
@@ -75,20 +125,24 @@ local function rpc(fn)
   end
 end
 
---- appid of the shortcut a file belongs to (best match), or nil.
+--- appid of the shortcut a file belongs to (best match) and how strong the match is, or nil.
 local function appid_for(e, shortcuts)
   local best, best_score = nil, 0
   for _, sc in ipairs(shortcuts) do
     local s = store.match_score(e.doc, sc)
     if s > best_score then best, best_score = sc.appid, s end
   end
-  return best
+  return best, best_score
 end
 
 --- Checks every file for achievements that became unlocked. The first time a file is seen
 --- (in this Steam session) its old unlocks are only remembered, unless they are very recent.
 local function poll()
   local entries, changed = store.scan()
+  for _, e in ipairs(entries) do
+    local url = e.doc and stats_url(e.doc)
+    if url and stats_cache[url] and stats_refresh(url) then changed = true end
+  end
   if changed then revision = revision + 1 end
   local events, dirty = {}, false
   local now = os.time()
@@ -156,16 +210,27 @@ function GetAll(payload)
   return rpc(function()
     local entries = store.scan()
     local shortcuts = vdf.shortcuts(steam_path())
-    local games = {}
+    -- One file per shortcut: when several files match the same game, the strongest match wins
+    -- (shortcut_appid > exe > name), then the first file by name.
+    local best = {} -- appid -> { score, entry }
+    local order = {}
     for _, e in ipairs(entries) do
       if e.doc then
-        local appid = appid_for(e, shortcuts)
+        local appid, score = appid_for(e, shortcuts)
         if appid then
-          local x = store.export(e)
-          x.appid = appid
-          games[#games + 1] = x
+          local b = best[appid]
+          if not b then order[#order + 1] = appid end
+          if not b or score > b.score then best[appid] = { score = score, entry = e } end
         end
       end
+    end
+    local games = {}
+    for _, appid in ipairs(order) do
+      local e = best[appid].entry
+      local x = store.export(e)
+      x.appid = appid
+      x.stats = stats_for(e.doc) or json.null
+      games[#games + 1] = x
     end
     return { revision = revision, games = games }
   end)(payload)

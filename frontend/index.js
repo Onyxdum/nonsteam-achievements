@@ -202,7 +202,7 @@ const NSA = (function () {
         internal_key: key, api_name: a.id, name: txt(a.name), description: txt(a.description),
         hidden: !!a.hidden, archived: false,
         icon_achieved: a.icon || ICON_DEFAULT,
-        icon_unachieved: a.icon_locked || (a.hidden ? ICON_LOCKED : a.icon) || ICON_LOCKED,
+        icon_unachieved: a.icon_locked || ICON_LOCKED,
         groupid: 0,
         min_progress: a.progress ? 0 : undefined, max_progress: a.progress ? a.progress.max : undefined,
       });
@@ -214,7 +214,14 @@ const NSA = (function () {
       appid: g.appid, language: steamLanguage(), schema_hash: 0, schema_version: 5,
       groups: [{ id: 0, name: "", archived: false, ispublic: true, developeronly: false, dlcappid: 0, order: -1, achievements: achs }],
     };
-    const pct = { percentages: Object.fromEntries(achs.map((a) => [a.internal_key, 0])) };
+    // Global percentages only where the game's stats server gave one: without a number Steam leaves its
+    // "x % of players" line out instead of showing a made-up 0 %.
+    const known = (g.stats && g.stats.percentages) || {};
+    const pct = { percentages: {} };
+    for (let i = 0; i < list.length; i++) {
+      const v = known[list[i].id];
+      if (typeof v === "number" && isFinite(v)) pct.percentages[achs[i].internal_key] = v;
+    }
     const ua = {
       appid: g.appid, steamid: sid, schema_hash: 0, achievements: user,
       groups: { 0: { groupid: 0, is_achievable: true, completed_achievements: n, is_completed: n === achs.length } },
@@ -353,10 +360,46 @@ const NSA = (function () {
     }
   }
 
+  // Locked icons: a game may give its own (icon_locked); otherwise a greyed, darker copy of the icon is
+  // made here, like the grey icons Steam games ship for achievements not unlocked yet.
+  let grayCache = new Map(); // icon URL -> blob: URL of its grey copy
+  function grayOf(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w = img.naturalWidth || 64, h = img.naturalHeight || 64;
+          const c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          const g = c.getContext("2d");
+          g.filter = "grayscale(1) brightness(0.55) contrast(0.9)";
+          g.drawImage(img, 0, 0, w, h);
+          c.toBlob((b) => resolve(b ? URL.createObjectURL(b) : null), "image/png");
+        } catch (e) { resolve(null); }
+      };
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+  async function makeLockedIcons(games) {
+    const next = new Map();
+    for (const g of games) {
+      for (const a of (Array.isArray(g.achievements) ? g.achievements : Object.values(g.achievements || {}))) {
+        if (a.icon_locked || !a.icon || a.unlocked) continue;
+        let url = next.get(a.icon) || grayCache.get(a.icon);
+        if (!url) url = await grayOf(a.icon);
+        if (url) { next.set(a.icon, url); a.icon_locked = url; }
+      }
+    }
+    for (const [src, url] of grayCache) if (next.get(src) !== url) { try { URL.revokeObjectURL(url); } catch (e) { /* */ } }
+    grayCache = next;
+  }
+
   async function loadGames() {
     const r = await call("GetAll", {});
     const games = Array.isArray(r.games) ? r.games : Object.values(r.games || {});
     await resolveIcons(games);
+    await makeLockedIcons(games);
     native.games.clear();
     native.built.clear();
     for (const g of games) {

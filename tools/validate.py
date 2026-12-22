@@ -102,6 +102,13 @@ def validate(path: Path):
         if sid is not None and not (isinstance(sid, int) and 2**31 <= sid < 2**32):
             errors.append("game.shortcut_appid must be a non-Steam shortcut appid (2147483648..4294967295)")
 
+    stats = doc.get("stats")
+    if stats is not None:
+        if not isinstance(stats, dict) or not isinstance(stats.get("url"), str) or not re.match(r"^https?://", stats["url"]):
+            errors.append('"stats" must be {"url": "https://..."}')
+        elif stats["url"].startswith("http://") and not re.match(r"^http://(localhost|127\.0\.0\.1)[:/]", stats["url"]):
+            warnings.append('"stats.url" is plain http: prefer https')
+
     achs = doc.get("achievements")
     if not isinstance(achs, list):
         errors.append('"achievements" must be a list')
