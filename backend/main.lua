@@ -139,7 +139,8 @@ local BY = { "name", "exe", "shortcut_appid" }
 
 --- Which file each shortcut shows. A file goes to every shortcut it matches best (two shortcuts with the same
 --- name both get it); when several files match one shortcut, the strongest match wins (shortcut_appid > exe >
---- name), then the first file by name. Returns { { appid, name, win = {score, entry}, discarded = {...} } }.
+--- name), then the first file by name. A shortcut left without a file takes the one it matches less well (a second
+--- copy of a game wrote its own exe in the file they share), the same file GetAchievements finds. Returns { { appid, name, win = {score, entry}, discarded = {...} } }.
 local function assign(entries, shortcuts)
   local cands, order = {}, {}
   for _, e in ipairs(entries) do
@@ -158,6 +159,15 @@ local function assign(entries, shortcuts)
             table.insert(cands[id], { score = best, entry = e, sc = it.sc })
           end
         end
+      end
+    end
+  end
+  for _, sc in ipairs(shortcuts) do
+    if not cands[sc.appid] then
+      local e, s = store.find_for(sc, entries)
+      if e then
+        cands[sc.appid] = { { score = s, entry = e, sc = sc } }
+        order[#order + 1] = sc.appid
       end
     end
   end
@@ -250,7 +260,7 @@ function GetAchievements(payload)
 end
 
 --- {} -> { revision, games[] }: every shortcut that has a file, with its achievements.
---- Each file goes to the one shortcut it matches best.
+--- See assign() for which file each shortcut gets.
 function GetAll(payload)
   return rpc(function()
     local entries = store.scan()
