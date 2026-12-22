@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Onyxdum/nonsteam-achievements/main/schema/nonsteam-achievements-1.json",
+  "title": "Non-Steam Achievements file, format 1",
+  "description": "One file per game in %APPDATA%\\NonSteamAchievements (Windows) or $XDG_DATA_HOME/NonSteamAchievements (Linux/macOS).",
+  "type": "object",
+  "required": ["achievements"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "format": {
+      "description": "Format and major version. Readers accept any 'nonsteam-achievements/1' file; a missing value means 1.",
+      "type": "string",
+      "pattern": "^nonsteam-achievements/1(\\.[0-9]+)?$"
+    },
+    "game": {
+      "description": "How the file is matched to a game added to Steam by hand. The strongest match wins: shortcut_appid > exe > name/aliases.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "Compared with the shortcut's name, ignoring case, spaces and punctuation." },
+        "aliases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "exe": { "type": "string", "minLength": 1, "description": "A bare file name compares the file name; a path with slashes compares the whole path (case- and slash-insensitive)." },
+        "shortcut_appid": { "type": "integer", "minimum": 2147483648, "maximum": 4294967295, "description": "The non-Steam shortcut's appid." }
+      },
+      "additionalProperties": true
+    },
+    "achievements": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/achievement" }
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "text": {
+      "description": "Plain text, or one text per language: language codes (es, en, pt-br) or Steam language names (spanish, english, latam).",
+      "oneOf": [
+        { "type": "string" },
+        { "type": "object", "minProperties": 1, "additionalProperties": { "type": "string" } }
+      ]
+    },
+    "icon": {
+      "description": "Path relative to this JSON file, absolute path, data:image/... URL or http(s) URL. PNG, JPG, GIF, WebP, SVG, ICO or BMP, at most 1 MB.",
+      "type": "string",
+      "minLength": 1
+    },
+    "achievement": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": ["string", "integer"], "description": "Stable identifier; never reuse or rename it." },
+        "name": { "$ref": "#/$defs/text" },
+        "description": { "$ref": "#/$defs/text" },
+        "icon": { "$ref": "#/$defs/icon" },
+        "icon_locked": { "$ref": "#/$defs/icon" },
+        "hidden": { "type": "boolean", "default": false },
+        "unlocked": { "type": "boolean", "default": false },
+        "unlocked_at": {
+          "description": "Unix seconds (or milliseconds), or an ISO 8601 date-time (no zone = UTC).",
+          "oneOf": [
+            { "type": "number", "minimum": 0 },
+            { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}" },
+            { "type": "null" }
+          ]
+        },
+        "progress": {
+          "type": "object",
+          "required": ["current", "max"],
+          "properties": {
+            "current": { "type": "number", "minimum": 0 },
+            "max": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

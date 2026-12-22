@@ -1,0 +1,245 @@
+-- Non-Steam Achievements: backend.
+-- Reads achievement files that games write, matches them to the shortcuts in Steam's
+-- shortcuts.vdf and answers the frontend. It never talks to Steam's servers and never
+-- touches real Steam achievements.
+
+local logger     = require("logger")
+local millennium = require("millennium")
+local json       = require("json")
+local fs         = require("fs")
+local utils      = require("utils")
+local store      = require("store")
+local vdf        = require("vdf")
+
+local STATE_PATH = fs.parent_path(utils.get_backend_path()) .. "/state.json"
+local NEW_WINDOW = 15 * 60 -- an unlock this recent (seconds) still gets a toast when first seen
+
+local state = { notified = {} } -- "<file key>|<id>" -> true
+local seen_this_run = {}        -- file key -> true once scanned in this Steam session
+local revision = 0
+
+local function load_state()
+  local f = io.open(STATE_PATH, "r")
+  if not f then return end
+  local ok, t = pcall(json.decode, f:read("*a"))
+  f:close()
+  if ok and type(t) == "table" and type(t.notified) == "table" then state = t end
+end
+
+local function save_state()
+  local tmp = STATE_PATH .. ".tmp"
+  local f = io.open(tmp, "w")
+  if not f then return end
+  f:write(json.encode(state))
+  f:close()
+  fs.rename(tmp, STATE_PATH)
+end
+
+local function steam_path()
+  return (millennium.steam_path():gsub("\\", "/"))
+end
+
+--- JSON with every non-ASCII character written as \uXXXX: Millennium hands the frontend the
+--- returned bytes as Latin-1, so raw UTF-8 would arrive garbled ("DÃ­a" instead of "Día").
+local function ascii_json(s)
+  return (s:gsub("[\192-\247][\128-\191]*", function(c)
+    local ok, out = pcall(function()
+      local b1, cp = c:byte(1), nil
+      if b1 < 224 then
+        cp = (b1 - 192) * 64 + (c:byte(2) - 128)
+      elseif b1 < 240 then
+        cp = (b1 - 224) * 4096 + (c:byte(2) - 128) * 64 + (c:byte(3) - 128)
+      else
+        cp = (b1 - 240) * 262144 + (c:byte(2) - 128) * 4096 + (c:byte(3) - 128) * 64 + (c:byte(4) - 128)
+      end
+      if cp >= 0x10000 then
+        cp = cp - 0x10000
+        return string.format("\\u%04x\\u%04x", 0xD800 + math.floor(cp / 1024), 0xDC00 + cp % 1024)
+      end
+      return string.format("\\u%04x", cp)
+    end)
+    return ok and out or "?"
+  end))
+end
+
+local function rpc(fn)
+  return function(payload)
+    local ok, data = pcall(json.decode, payload or "{}")
+    if not ok or type(data) ~= "table" then data = {} end
+    local ok2, result = pcall(fn, data)
+    if not ok2 then
+      logger:error("rpc failed: " .. tostring(result))
+      return json.encode({ error = tostring(result) })
+    end
+    return ascii_json(json.encode(result == nil and {} or result))
+  end
+end
+
+--- appid of the shortcut a file belongs to (best match), or nil.
+local function appid_for(e, shortcuts)
+  local best, best_score = nil, 0
+  for _, sc in ipairs(shortcuts) do
+    local s = store.match_score(e.doc, sc)
+    if s > best_score then best, best_score = sc.appid, s end
+  end
+  return best
+end
+
+--- Checks every file for achievements that became unlocked. The first time a file is seen
+--- (in this Steam session) its old unlocks are only remembered, unless they are very recent.
+local function poll()
+  local entries, changed = store.scan()
+  if changed then revision = revision + 1 end
+  local events, dirty = {}, false
+  local now = os.time()
+  local shortcuts = nil
+  for _, e in ipairs(entries) do
+    if e.doc then
+      local known_file = seen_this_run[e.key]
+      for id, at in pairs(store.unlocked_set(e)) do
+        local k = e.key .. "|" .. id
+        if not state.notified[k] then
+          state.notified[k] = true
+          dirty = true
+          local fresh = type(at) == "number" and (now - at) < NEW_WINDOW and (now - at) > -NEW_WINDOW
+          if known_file or fresh then
+            local a = store.clean_one(e, id)
+            if a then
+              a.game = (type(e.doc.game) == "table" and type(e.doc.game.name) == "string") and e.doc.game.name or e.key
+              a.key = e.key
+              a.icon = store.icon_uri(a.icon) or json.null -- one icon: small enough to send inline
+              a.icon_locked = json.null
+              shortcuts = shortcuts or vdf.shortcuts(steam_path())
+              a.appid = appid_for(e, shortcuts) or json.null
+              events[#events + 1] = a
+            end
+          end
+        end
+      end
+      seen_this_run[e.key] = true
+    end
+  end
+  if dirty then save_state() end
+  return events
+end
+
+local function find_shortcut(data)
+  local appid = tonumber(data.appid)
+  local sc = appid and vdf.by_appid(steam_path(), appid) or nil
+  if not sc then
+    sc = { appid = appid or -1, name = data.name or "", exe = "" }
+  elseif (sc.name or "") == "" then
+    sc.name = data.name or ""
+  end
+  return sc
+end
+
+---------------------------------------------------------------------------------------
+-- Functions the frontend calls (each takes one JSON string and returns one).
+
+--- { appid, name } -> { found, folder, data? }
+function GetAchievements(payload)
+  return rpc(function(data)
+    local entries = store.scan()
+    local sc = find_shortcut(data)
+    local e, score = store.find_for(sc, entries)
+    if not e then return { found = false, folder = store.folder() } end
+    local out = store.export(e)
+    out.matched_by = ({ "name", "exe", "shortcut_appid" })[score]
+    return { found = true, folder = store.folder(), data = out }
+  end)(payload)
+end
+
+--- {} -> { revision, games[] }: every shortcut that has a file, with its achievements.
+--- Each file goes to the one shortcut it matches best.
+function GetAll(payload)
+  return rpc(function()
+    local entries = store.scan()
+    local shortcuts = vdf.shortcuts(steam_path())
+    local games = {}
+    for _, e in ipairs(entries) do
+      if e.doc then
+        local appid = appid_for(e, shortcuts)
+        if appid then
+          local x = store.export(e)
+          x.appid = appid
+          games[#games + 1] = x
+        end
+      end
+    end
+    return { revision = revision, games = games }
+  end)(payload)
+end
+
+--- { path } -> { uri|null }: one icon as a data: URL (only icons the files refer to).
+function GetIcon(payload)
+  return rpc(function(data)
+    return { uri = store.icon_uri(data.path) or json.null }
+  end)(payload)
+end
+
+--- {} -> { revision, events[] } : called every few seconds.
+function Poll(payload)
+  return rpc(function()
+    local events = poll()
+    return { revision = revision, events = events }
+  end)(payload)
+end
+
+--- {} -> folder, every file with its errors and the shortcut it belongs to.
+function GetStatus(payload)
+  return rpc(function()
+    local entries = store.scan()
+    local shortcuts = vdf.shortcuts(steam_path())
+    local list = {}
+    for _, e in ipairs(entries) do
+      local item = { file = e.path, key = e.key, error = e.err or json.null, matches = {} }
+      if e.doc then
+        local x = store.export(e)
+        item.game = x.game.name
+        item.unlocked = x.unlocked
+        item.total = x.total
+        for _, sc in ipairs(shortcuts) do
+          local s = store.match_score(e.doc, sc)
+          if s > 0 then
+            item.matches[#item.matches + 1] = { appid = sc.appid, name = sc.name,
+              by = ({ "name", "exe", "shortcut_appid" })[s] }
+          end
+        end
+      end
+      list[#list + 1] = item
+    end
+    return { folder = store.folder(), format = store.FORMAT, files = list, shortcuts = #shortcuts }
+  end)(payload)
+end
+
+--- {} -> creates the folder if missing (so "open folder" has something to open).
+function EnsureFolder(payload)
+  return rpc(function()
+    local ok, err = fs.create_directories(store.folder())
+    return { folder = store.folder(), ok = ok ~= nil, error = err or json.null }
+  end)(payload)
+end
+
+---------------------------------------------------------------------------------------
+
+local function on_load()
+  load_state()
+  fs.create_directories(store.folder())
+  logger:info("achievement folder: " .. store.folder())
+  millennium.ready()
+end
+
+local function on_frontend_loaded()
+  logger:info("frontend loaded")
+end
+
+local function on_unload()
+  save_state()
+end
+
+return {
+  on_load = on_load,
+  on_frontend_loaded = on_frontend_loaded,
+  on_unload = on_unload,
+}

@@ -1,0 +1,49 @@
+{
+  "format": "nonsteam-achievements/1",
+  "game": {
+    "name": "Example Game",
+    "aliases": ["Example Game (PC)"],
+    "exe": "ExampleGame.exe"
+  },
+  "achievements": [
+    {
+      "id": "first_steps",
+      "name": { "en": "First Steps", "es": "Primeros pasos" },
+      "description": { "en": "Finish the first level.", "es": "Termina el primer nivel." },
+      "icon": "icons/first-steps.svg",
+      "unlocked": true,
+      "unlocked_at": "2026-12-20T18:42:00Z"
+    },
+    {
+      "id": "sunny_day",
+      "name": { "en": "Sunny Day", "es": "Día soleado" },
+      "description": { "en": "Collect 1,000 sun in one level.", "es": "Recoge 1000 soles en un nivel." },
+      "icon": "icons/sunny.svg",
+      "unlocked": true,
+      "unlocked_at": 1766432400
+    },
+    {
+      "id": "collector",
+      "name": { "en": "Collector", "es": "Coleccionista" },
+      "description": { "en": "Find 50 hidden items.", "es": "Encuentra 50 objetos escondidos." },
+      "icon": "icons/collector.svg",
+      "unlocked": false,
+      "progress": { "current": 32, "max": 50 }
+    },
+    {
+      "id": "marathon",
+      "name": "Marathon",
+      "description": "Play for 10 hours.",
+      "icon": "icons/marathon.svg",
+      "unlocked": false
+    },
+    {
+      "id": "secret_ending",
+      "name": { "en": "The Other Door", "es": "La otra puerta" },
+      "description": { "en": "See the secret ending.", "es": "Descubre el final secreto." },
+      "icon": "icons/secret.svg",
+      "hidden": true,
+      "unlocked": false
+    }
+  ]
+}
