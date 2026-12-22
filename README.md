@@ -146,10 +146,30 @@ Supporting it means writing that file: no SDK, no Steam, no network. Write it to
 | [`writers/godot`](writers/godot/non_steam_achievements.gd) | GDScript (Godot 4) |
 | [`writers/cpp`](writers/cpp/nonsteam_achievements.hpp) | C++17, una cabecera, sin librería JSON / one header, no JSON library |
 | [`tools/validate.py`](tools/validate.py) | Validador sin dependencias; sin argumentos revisa la carpeta de logros y sale con 1 si hay errores (útil en CI). / Dependency-free validator; no arguments = the achievement folder; exit code 1 on errors (CI-friendly). |
+| [`server-example/`](server-example/stats_server.py) | Servidor de porcentajes globales de ejemplo (Python, sin dependencias). / Example global-percentages server (Python, no dependencies). |
 | [`schema/`](schema/nonsteam-achievements-1.json) | JSON Schema 2020-12: añade `"$schema"` y tu editor valida y autocompleta. / Add `"$schema"` and your editor validates and completes. |
 
 Todos los escritores eligen la carpeta correcta, conservan lo que ya había y guardan de forma segura. Probados: Python, C++ (g++ 15), C# (.NET 6) y el validador; GDScript sin probar.  
 Every writer picks the right folder, keeps what was already there and saves safely. Tested: Python, C++ (g++ 15), C# (.NET 6) and the validator; GDScript untested.
+
+### Porcentajes globales / Global percentages
+
+El plugin solo lee `stats.url`; contar es cosa del juego y de su servidor. [`server-example/stats_server.py`](server-example/stats_server.py) hace las dos partes:  
+The plugin only reads `stats.url`; counting is up to the game and its server. [`server-example/stats_server.py`](server-example/stats_server.py) does both parts:
+
+| Ruta / Route | Uso / Use |
+| --- | --- |
+| `POST /achievements/v1/report` | El juego envía `{"game": "my-game", "unlocked": ["id", …]}` con la sesión del jugador. Una lista por jugador; solo **añade** logros (repetir no infla los números y una partida borrada no quita nada). / The game sends the player's list with their login. One list per player; it only **adds** (repeating never inflates, a deleted save takes nothing away). |
+| `GET /achievements/v1/<game>.json` | Totales públicos: la dirección para `stats.url`. Solo números, nunca jugadores. / Public totals: the URL for `stats.url`. Numbers only, never players. |
+
+```powershell
+$env:STATS_GAMES = "my-game"
+python server-example/stats_server.py add-player alice     # prints alice's token (STATS_AUTH=tokens)
+python server-example/stats_server.py                      # http://127.0.0.1:8780
+```
+
+Quién es un jugador lo decides tú en `verify_player()`: trae tokens por jugador (`STATS_AUTH=tokens`, guardados como hash en `players.json`) y cuentas de Discord (`STATS_AUTH=discord` + `STATS_DISCORD_APP_IDS`); cámbialo por tu propio sistema de cuentas si lo tienes. Ponlo detrás de HTTPS (proxy inverso o túnel), porque el token viaja en una cabecera. Probado en local: informes, repeticiones, listas vacías y rechazos (token, juego e ids incorrectos).  
+Who a player is is up to you in `verify_player()`: it comes with per-player tokens (`STATS_AUTH=tokens`, stored hashed in `players.json`) and Discord accounts (`STATS_AUTH=discord` + `STATS_DISCORD_APP_IDS`); swap in your own account system if you have one. Put it behind HTTPS (reverse proxy or tunnel): the token travels in a header. Tested locally: reports, repeats, empty lists and refusals (bad token, game and ids).
 
 Ejemplo real / Real example: [PvZ2Native WDRPC](https://github.com/Onyxdum/PvZ2NativeWDRPC) (`pvz2native/src/achievements_export.cpp`).
 
