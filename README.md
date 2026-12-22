@@ -17,13 +17,7 @@
 **Logros para los juegos que añades a Steam a mano**, mostrados con **la propia interfaz de logros de Steam**. Cualquier juego, port o herramienta puede darlos escribiendo un archivo JSON sencillo; el plugin se encarga de mostrarlos y de avisar.
 
 ### Qué trae
-- **Sección "Logros" de Steam** en la página del juego, con iconos, fechas y "Has desbloqueado x/y (z %)".
-- **Contador "Logros"** en la barra de juego y la página completa **"Ver mis logros"**, también las de Steam.
-- **Aviso de logro desbloqueado de Steam** en cuanto el juego marca uno nuevo.
-- **Asociación automática** de cada archivo con su juego: por nombre del acceso directo, por ruta del ejecutable o por appid.
-- **Textos en varios idiomas** (se usa el idioma de Steam) e iconos propios de cada juego.
-- **Ajustes dentro de Millennium:** carpeta de logros, archivos leídos, con qué juego coincide cada uno, errores, "Abrir carpeta" y "Probar aviso".
-- **Respaldo propio:** si una actualización de Steam rompe algo, el plugin dibuja su propia sección y su propio aviso hasta que se arregle.
+- Literalmente logros de steam.
 
 ### Juegos compatibles
 | Juego / Game | Estado / Status |
@@ -59,13 +53,7 @@ Cada `*.json` de esa carpeta es un juego. El plugin la vuelve a leer cada 2 segu
 **Achievements for the games you add to Steam by hand**, shown with **Steam's own achievement UI**. Any game, port or tool can provide them by writing a simple JSON file; the plugin takes care of showing them and of the notifications.
 
 ### What's included
-- **Steam's "Achievements" section** on the game page, with icons, dates and "You've unlocked x/y (z%)".
-- **"Achievements" counter** in the play bar and the full **"View my achievements"** page, Steam's own as well.
-- **Steam's achievement-unlocked notification** as soon as the game marks a new one.
-- **Automatic matching** of each file to its game: by shortcut name, executable path or appid.
-- **Texts in several languages** (Steam's language is used) and each game's own icons.
-- **Settings inside Millennium:** achievement folder, files read, which game each one matches, errors, "Open folder" and "Test toast".
-- **Own fallback:** if a Steam update breaks something, the plugin draws its own section and notification until it's fixed.
+- Literally steam achievements.
 
 ### Installation
 1. Install [Millennium](https://steambrew.app) on Steam (tested with v3.8.0).
