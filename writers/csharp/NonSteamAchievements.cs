@@ -21,6 +21,8 @@ namespace NonSteamAchievements
         [JsonPropertyName("name")] public Dictionary<string, string>? Name { get; set; }
         [JsonPropertyName("description")] public Dictionary<string, string>? Description { get; set; }
         [JsonPropertyName("icon")] public string? Icon { get; set; }
+        /// Shown while locked; null = the plugin makes a grey copy of Icon.
+        [JsonPropertyName("icon_locked")] public string? IconLocked { get; set; }
         [JsonPropertyName("hidden")] public bool Hidden { get; set; }
         [JsonPropertyName("unlocked")] public bool Unlocked { get; set; }
         [JsonPropertyName("unlocked_at")] public long? UnlockedAt { get; set; }
@@ -84,13 +86,14 @@ namespace NonSteamAchievements
         }
 
         public void Add(string id, Dictionary<string, string>? name = null, Dictionary<string, string>? description = null,
-                        string? icon = null, bool hidden = false)
+                        string? icon = null, bool hidden = false, string? iconLocked = null)
         {
             var a = Doc.Achievements.FirstOrDefault(x => x.Id == id);
             if (a == null) { a = new Achievement { Id = id }; Doc.Achievements.Add(a); }
             a.Name = name ?? a.Name;
             a.Description = description ?? a.Description;
             a.Icon = icon ?? a.Icon;
+            a.IconLocked = iconLocked ?? a.IconLocked;
             a.Hidden = hidden;
         }
 

@@ -39,9 +39,11 @@ class AchievementFile:
     def _find(self, ach_id):
         return next((a for a in self.doc["achievements"] if a.get("id") == ach_id), None)
 
-    def add(self, ach_id, name=None, description=None, icon=None, hidden=False):
+    def add(self, ach_id, name=None, description=None, icon=None, hidden=False, icon_locked=None):
+        """icon_locked: shown while locked; without it the plugin makes a grey copy of icon."""
         a = self._find(ach_id) or {"id": ach_id, "unlocked": False}
-        a.update({k: v for k, v in {"name": name, "description": description, "icon": icon}.items() if v is not None})
+        given = {"name": name, "description": description, "icon": icon, "icon_locked": icon_locked}
+        a.update({k: v for k, v in given.items() if v is not None})
         a["hidden"] = hidden
         if a not in self.doc["achievements"]:
             self.doc["achievements"].append(a)

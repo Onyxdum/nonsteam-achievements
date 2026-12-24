@@ -36,7 +36,8 @@ func _find(id: String):
 			return a
 	return null
 
-func add(id: String, name = null, description = null, icon: String = "", hidden := false) -> void:
+# icon_locked: shown while locked; empty = the plugin makes a grey copy of icon.
+func add(id: String, name = null, description = null, icon: String = "", hidden := false, icon_locked: String = "") -> void:
 	var a = _find(id)
 	if a == null:
 		a = {"id": id, "unlocked": false}
@@ -47,6 +48,8 @@ func add(id: String, name = null, description = null, icon: String = "", hidden 
 		a["description"] = description
 	if icon != "":
 		a["icon"] = icon
+	if icon_locked != "":
+		a["icon_locked"] = icon_locked
 	a["hidden"] = hidden
 
 func unlock(id: String, save_now := true) -> void:

@@ -112,7 +112,8 @@
           "$ref": "#/$defs/icon"
         },
         "icon_locked": {
-          "$ref": "#/$defs/icon"
+          "$ref": "#/$defs/icon",
+          "description": "Shown while locked. Without it, a grey copy of icon is used."
         },
         "hidden": {
           "type": "boolean",

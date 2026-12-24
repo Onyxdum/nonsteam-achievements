@@ -106,7 +106,7 @@ const NSA = (function () {
 .nsa-list{display:flex;flex-direction:column;gap:6px}
 .nsa-row{display:flex;align-items:center;gap:12px;padding:8px;border-radius:3px;background:rgba(255,255,255,.035)}
 .nsa-row img{width:52px;height:52px;border-radius:4px;flex:none;object-fit:cover}
-.nsa-row.locked img{filter:grayscale(1) brightness(.6)}
+.nsa-row.locked.tint img{filter:grayscale(1) brightness(.6)}
 .nsa-txt{flex:1;min-width:0}
 .nsa-name{font-size:14px;font-weight:600;color:#eef2f6}
 .nsa-row.locked .nsa-name{color:#9aa5b1}
@@ -460,7 +460,7 @@ const NSA = (function () {
 
   function row(doc, a, t) {
     const hide = a.hidden && !a.unlocked;
-    const r = el(doc, "div", "nsa-row" + (a.unlocked ? "" : " locked"));
+    const r = el(doc, "div", "nsa-row" + (a.unlocked ? "" : a.icon_locked ? " locked" : " locked tint"));
     const img = el(doc, "img");
     img.src = a.unlocked ? (a.icon || ICON_DEFAULT) : (a.icon_locked || (hide ? ICON_LOCKED : a.icon) || ICON_LOCKED);
     img.onerror = () => { img.onerror = null; img.src = a.unlocked ? ICON_DEFAULT : ICON_LOCKED; };

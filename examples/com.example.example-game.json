@@ -42,6 +42,7 @@
       "name": { "en": "The Other Door", "es": "La otra puerta" },
       "description": { "en": "See the secret ending.", "es": "Descubre el final secreto." },
       "icon": "icons/secret.svg",
+      "icon_locked": "icons/secret-locked.svg",
       "hidden": true,
       "unlocked": false
     }

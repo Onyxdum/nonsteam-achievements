@@ -31,6 +31,7 @@ struct Achievement {
     bool unlocked = false;
     long long unlocked_at = 0;  // unix seconds, 0 = unknown
     double progress = -1, progress_max = 0;
+    std::string icon_locked = {};  // shown while locked; empty = the plugin makes a grey copy of icon
 };
 
 inline std::filesystem::path folder() {
@@ -80,6 +81,7 @@ public:
             if (!a.name.empty()) o << ", \"name\": " << texts(a.name);
             if (!a.description.empty()) o << ", \"description\": " << texts(a.description);
             if (!a.icon.empty()) o << ", \"icon\": " << str(a.icon);
+            if (!a.icon_locked.empty()) o << ", \"icon_locked\": " << str(a.icon_locked);
             o << ", \"hidden\": " << (a.hidden ? "true" : "false");
             o << ", \"unlocked\": " << (a.unlocked ? "true" : "false");
             if (a.unlocked && a.unlocked_at > 0) o << ", \"unlocked_at\": " << a.unlocked_at;

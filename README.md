@@ -116,7 +116,7 @@ Every `*.json` in that folder is one game. The plugin re-reads it every 2 second
 | `id` | texto / string | **Obligatorio.** Estable: nunca lo cambies ni lo reutilices. / **Required.** Stable: never rename or reuse it. |
 | `name`, `description` | texto u objeto de idiomas / string or language object | `{"es": …, "en": …}` o nombres de Steam (`"spanish"`, `"latam"`…). / or Steam language names. |
 | `icon`, `icon_locked` | texto / string | Ruta relativa al JSON, absoluta, `data:image/…` o `https://…`; PNG, JPG, GIF, WebP, SVG, ICO, BMP; máx. 1 MB. / Path relative to the JSON, absolute, data or https URL; max 1 MB. |
-| `icon_locked` (detalle / detail) | | Si falta, el plugin usa una copia en gris y más oscura de `icon`. / If missing, the plugin uses a grey, darker copy of `icon`. |
+| `icon_locked` (detalle / detail) | | Lo que se ve mientras está bloqueado: tu propio icono, tal cual, o nada y el plugin usa una copia en gris y más oscura de `icon`. Puedes mezclar las dos cosas. / What shows while it is locked: your own icon, untouched, or leave it out and the plugin uses a grey, darker copy of `icon`. You can mix both. |
 | `hidden` | booleano / boolean | Oculto hasta desbloquearlo. / Hidden until unlocked. |
 | `unlocked` | booleano / boolean | `true` si está desbloqueado. / `true` when unlocked. |
 | `unlocked_at` | número o texto / number or string | Segundos Unix (o ms) o fecha ISO 8601 (sin zona = UTC). / Unix seconds (or ms) or ISO 8601 date (no zone = UTC). |
